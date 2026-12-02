@@ -1,0 +1,12 @@
+# macOS / Xcode / SwiftPM
+.DS_Store
+.build/
+.swiftpm/xcode/xcuserdata/
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+xcuserdata/
+
+# Windows
+Thumbs.db
+Desktop.ini
