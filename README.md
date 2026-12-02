@@ -1,3 +1,6 @@
+# NOTE
+this repo is a vibecoded clone hero wannabe. i do not know swift or anything really, so dont expect this to be playable, im just testing Gemini 4 Neon (High). 
+---
 # FretPulse — macOS & iOS / iPadOS Rhythm Game & Auto-Charter
 
 **FretPulse** is a native Swift / SwiftUI 5-lane Rock Band / Guitar Hero–style rhythm game that runs natively on **macOS (Apple Silicon & Intel, keyboard or console controller)** and as an Apple **Swift App Playground (`FretPulse.swiftpm`)** for **120Hz ProMotion iPads (M1+)** with **console controller support**, **true 5-finger multi-touch**, **automatic FFT chart generation for your own music**, and a full **in-game Chart Editor**.
