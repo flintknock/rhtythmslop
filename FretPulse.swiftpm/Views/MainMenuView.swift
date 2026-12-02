@@ -144,7 +144,7 @@ struct MainMenuView: View {
                         .font(.system(size: 24, weight: .black, design: .rounded))
                         .foregroundColor(.white)
                         .tracking(1.5)
-                    Text("iOS Rhythm Stage & Auto-Charter")
+                    Text("Rhythm Stage & Auto-Charter")
                         .font(.caption2.bold())
                         .foregroundColor(.white.opacity(0.6))
                 }
@@ -158,20 +158,30 @@ struct MainMenuView: View {
             } label: {
                 HStack(spacing: 7) {
                     Circle()
-                        .fill(controllerManager.isControllerConnected ? Color.green : Color.orange)
+                        .fill(controllerManager.isControllerConnected ? Color.green : Color.cyan)
                         .frame(width: 8, height: 8)
+                    #if os(macOS)
+                    Image(systemName: controllerManager.isControllerConnected ? "gamecontroller.fill" : "keyboard.fill")
+                        .foregroundColor(.white)
+                    Text(controllerManager.isControllerConnected ? controllerManager.controllerName : "Keyboard / Pair Controller")
+                        .font(.caption.bold())
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                    #else
                     Image(systemName: controllerManager.isControllerConnected ? "gamecontroller.fill" : "hand.tap.fill")
                         .foregroundColor(.white)
                     Text(controllerManager.isControllerConnected ? controllerManager.controllerName : "Touch / Pair Controller")
                         .font(.caption.bold())
                         .foregroundColor(.white)
                         .lineLimit(1)
+                    #endif
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .background(Color.white.opacity(0.10), in: Capsule())
                 .overlay(Capsule().stroke(controllerManager.isControllerConnected ? Color.green.opacity(0.6) : Color.white.opacity(0.14), lineWidth: 1))
             }
+            .buttonStyle(.plain)
 
             // Import Music button
             Button {
@@ -184,6 +194,7 @@ struct MainMenuView: View {
                     .background(LinearGradient(colors: [.cyan, .blue], startPoint: .leading, endPoint: .trailing), in: Capsule())
                     .foregroundColor(.black)
             }
+            .buttonStyle(.plain)
 
             // Settings button
             Button {
@@ -195,6 +206,7 @@ struct MainMenuView: View {
                     .frame(width: 40, height: 40)
                     .background(Color.white.opacity(0.10), in: Circle())
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -348,6 +360,7 @@ struct MainMenuView: View {
                                         .padding(10)
                                         .background(Color.black.opacity(0.35), in: Circle())
                                 }
+                                .buttonStyle(.plain)
                             }
                         }
                         .padding(18)
@@ -389,12 +402,18 @@ struct MainMenuView: View {
                     // Quick Controller & Mode Summary Strip
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 3) {
+                            #if os(macOS)
+                            Text(controllerManager.isControllerConnected ? "CONTROLLER" : "KEYBOARD (OR 1–5 · SPACE OVERDRIVE · ESC PAUSE)")
+                                .font(.system(size: 9, weight: .black))
+                                .foregroundColor(.white.opacity(0.55))
+                            #else
                             Text("CONTROLS")
                                 .font(.system(size: 9, weight: .black))
                                 .foregroundColor(.white.opacity(0.55))
+                            #endif
                             HStack(spacing: 5) {
                                 ForEach(0..<LanePalette.laneCount, id: \.self) { lane in
-                                    Text(store.settings.controllerPreset.label(for: lane))
+                                    Text(controllerManager.displayLabel(for: lane, preset: store.settings.controllerPreset))
                                         .font(.system(size: 11, weight: .black, design: .rounded))
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 4)
@@ -423,6 +442,7 @@ struct MainMenuView: View {
                             .overlay(Capsule().stroke(store.settings.strumMode ? Color.orange : Color.white.opacity(0.15), lineWidth: 1))
                             .foregroundColor(store.settings.strumMode ? .orange : .white)
                         }
+                        .buttonStyle(.plain)
                     }
                     .padding(12)
                     .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
@@ -480,6 +500,7 @@ struct MainMenuView: View {
                             .foregroundColor(.white)
                             .shadow(color: .purple.opacity(0.55), radius: 14)
                         }
+                        .buttonStyle(.plain)
 
                         Button {
                             onEditChart(song, selectedDifficulty)
@@ -496,6 +517,7 @@ struct MainMenuView: View {
                             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.cyan.opacity(0.55), lineWidth: 1.5))
                             .foregroundColor(.white)
                         }
+                        .buttonStyle(.plain)
                     }
 
                     if activeChart.notes.isEmpty {

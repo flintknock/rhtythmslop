@@ -361,7 +361,11 @@ struct PlaySettings: Codable, Equatable {
     var audioOffsetMs: Double = 0.0
     var noFailMode: Bool = false
     var leftyFlip: Bool = false
+    #if os(macOS)
+    var showTouchControls: Bool = false
+    #else
     var showTouchControls: Bool = true
+    #endif
     var hitSoundsEnabled: Bool = true
     var musicVolume: Float = 0.95
     var sfxVolume: Float = 0.60

@@ -1,4 +1,5 @@
 import SwiftUI
+import Combine
 import QuartzCore
 
 enum GridSnapOption: Double, CaseIterable, Identifiable {
@@ -104,6 +105,7 @@ struct ChartEditorView: View {
                 minimapScrubber
                 bottomInspectorOrRecordBar
             }
+            .buttonStyle(.plain)
             .padding(14)
 
             if let msg = statusBanner {
@@ -436,7 +438,7 @@ struct ChartEditorView: View {
                         Circle()
                             .fill(LanePalette.color(for: lane))
                             .frame(width: 14, height: 14)
-                        Text(store.settings.controllerPreset.label(for: lane))
+                        Text(controllerManager.displayLabel(for: lane, preset: store.settings.controllerPreset))
                             .font(.system(size: 10, weight: .black, design: .rounded))
                             .foregroundColor(.white)
                     }
@@ -705,7 +707,7 @@ struct ChartEditorView: View {
                         recordNote(lane: lane)
                     } label: {
                         VStack(spacing: 3) {
-                            Text("TAP / \(store.settings.controllerPreset.label(for: lane))")
+                            Text("TAP / \(controllerManager.displayLabel(for: lane, preset: store.settings.controllerPreset))")
                                 .font(.subheadline.weight(.black))
                             Text(LanePalette.name(for: lane).uppercased())
                                 .font(.caption2.bold())
@@ -893,6 +895,9 @@ struct ChartEditorView: View {
                     .disabled(isRegenerating)
                 }
             }
+            #if os(macOS)
+            .formStyle(.grouped)
+            #endif
             .navigationTitle("BPM & Auto-Chart")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -902,6 +907,9 @@ struct ChartEditorView: View {
                 }
             }
         }
+        #if os(macOS)
+        .frame(minWidth: 460, minHeight: 420)
+        #endif
         .preferredColorScheme(.dark)
     }
 
@@ -1096,6 +1104,7 @@ struct ChartEditorView: View {
         controllerManager.onStrum = nil
         controllerManager.onOverdrive = nil
         controllerManager.onPause = nil
+        controllerManager.clearKeyboardLanes()
     }
 
     private func showStatus(_ message: String) {

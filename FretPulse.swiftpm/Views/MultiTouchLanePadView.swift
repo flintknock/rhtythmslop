@@ -1,4 +1,5 @@
 import SwiftUI
+#if os(iOS)
 import UIKit
 
 /// True zero-latency multi-touch overlay backed by UIKit so 2–5 finger chords work
@@ -99,3 +100,65 @@ final class MultiTouchLaneUIView: UIView {
         touchesEnded(touches, with: event)
     }
 }
+#elseif os(macOS)
+import AppKit
+
+/// Mouse/trackpad fallback overlay on macOS when on-screen lane pads are enabled.
+struct MultiTouchLanePadView: NSViewRepresentable {
+    let laneCount: Int
+    let onLaneTouchDown: (Int) -> Void
+    let onLaneTouchUp: (Int) -> Void
+
+    func makeNSView(context: Context) -> MultiTouchLaneNSView {
+        let view = MultiTouchLaneNSView()
+        view.laneCount = laneCount
+        view.onLaneTouchDown = onLaneTouchDown
+        view.onLaneTouchUp = onLaneTouchUp
+        return view
+    }
+
+    func updateNSView(_ nsView: MultiTouchLaneNSView, context: Context) {
+        nsView.laneCount = laneCount
+        nsView.onLaneTouchDown = onLaneTouchDown
+        nsView.onLaneTouchUp = onLaneTouchUp
+    }
+}
+
+final class MultiTouchLaneNSView: NSView {
+    var laneCount: Int = 5
+    var onLaneTouchDown: ((Int) -> Void)?
+    var onLaneTouchUp: ((Int) -> Void)?
+
+    private var activeLane: Int?
+
+    private func laneForPoint(_ point: CGPoint) -> Int {
+        guard bounds.width > 1, laneCount > 0 else { return 0 }
+        let normalized = min(max(point.x / bounds.width, 0.0), 0.9999)
+        return min(laneCount - 1, max(0, Int(normalized * CGFloat(laneCount))))
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let pt = convert(event.locationInWindow, from: nil)
+        let lane = laneForPoint(pt)
+        activeLane = lane
+        onLaneTouchDown?(lane)
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let pt = convert(event.locationInWindow, from: nil)
+        let newLane = laneForPoint(pt)
+        if let old = activeLane, old != newLane {
+            activeLane = newLane
+            onLaneTouchUp?(old)
+            onLaneTouchDown?(newLane)
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        if let old = activeLane {
+            activeLane = nil
+            onLaneTouchUp?(old)
+        }
+    }
+}
+#endif

@@ -22,9 +22,8 @@ final class SongLibraryStore: ObservableObject {
     ]
 
     init() {
-        let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first
-            ?? fileManager.temporaryDirectory
-        rootDirectory = docs.appendingPathComponent("FretPulse", isDirectory: true)
+        let resolvedRoot = Self.resolveWritableRootDirectory(fileManager: fileManager)
+        rootDirectory = resolvedRoot
         audioDirectory = rootDirectory.appendingPathComponent("Audio", isDirectory: true)
         libraryFileURL = rootDirectory.appendingPathComponent("library.json")
         settingsFileURL = rootDirectory.appendingPathComponent("settings.json")
@@ -32,6 +31,45 @@ final class SongLibraryStore: ObservableObject {
         ensureDirectories()
         loadSettings()
         loadLibraryAndEnsureDemos()
+    }
+
+    /// Selects a writable app data directory without assuming Documents is always writable.
+    /// Avoids macOS Documents permission prompts and iPadOS Swift Playgrounds Documents sandbox errors.
+    private static func resolveWritableRootDirectory(fileManager: FileManager) -> URL {
+        var candidates: [URL] = []
+        #if os(macOS)
+        if let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            candidates.append(appSupport.appendingPathComponent("FretPulse", isDirectory: true))
+        }
+        if let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first {
+            candidates.append(caches.appendingPathComponent("FretPulse", isDirectory: true))
+        }
+        #else
+        if let appSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            candidates.append(appSupport.appendingPathComponent("FretPulse", isDirectory: true))
+        }
+        if let docs = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
+            candidates.append(docs.appendingPathComponent("FretPulse", isDirectory: true))
+        }
+        if let caches = fileManager.urls(for: .cachesDirectory, in: .userDomainMask).first {
+            candidates.append(caches.appendingPathComponent("FretPulse", isDirectory: true))
+        }
+        #endif
+        candidates.append(fileManager.temporaryDirectory.appendingPathComponent("FretPulse", isDirectory: true))
+
+        for dir in candidates {
+            do {
+                try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+                let probeURL = dir.appendingPathComponent(".write_probe")
+                try Data("ok".utf8).write(to: probeURL, options: .atomic)
+                try? fileManager.removeItem(at: probeURL)
+                return dir
+            } catch {
+                continue
+            }
+        }
+
+        return fileManager.temporaryDirectory.appendingPathComponent("FretPulse", isDirectory: true)
     }
 
     private func ensureDirectories() {

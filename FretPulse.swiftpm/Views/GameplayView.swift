@@ -1,5 +1,8 @@
 import SwiftUI
 import QuartzCore
+#if os(macOS)
+import AppKit
+#endif
 
 struct GameplayView: View {
     @ObservedObject var store: SongLibraryStore
@@ -58,7 +61,8 @@ struct GameplayView: View {
                 activeSustainLanes: engine.activeSustainLanes,
                 hitBursts: engine.hitBursts,
                 isOverdriveActive: engine.isOverdriveActive,
-                combo: engine.combo
+                combo: engine.combo,
+                useKeyboardHints: useKeyboardHints
             )
             .ignoresSafeArea()
             .background(
@@ -156,7 +160,9 @@ struct GameplayView: View {
                 .padding()
             }
         }
+        #if os(iOS)
         .statusBarHidden(true)
+        #endif
         .onAppear {
             wireController()
             engine.start()
@@ -187,6 +193,14 @@ struct GameplayView: View {
                 failed: res.failed
             )
         }
+    }
+
+    private var useKeyboardHints: Bool {
+        #if os(macOS)
+        return !controllerManager.isControllerConnected
+        #else
+        return false
+        #endif
     }
 
     // MARK: - Top HUD
@@ -238,11 +252,11 @@ struct GameplayView: View {
 
             Spacer()
 
-            // Controller badge
+            // Controller / Input badge
             HStack(spacing: 6) {
-                Image(systemName: controllerManager.isControllerConnected ? "gamecontroller.fill" : "hand.tap.fill")
-                    .foregroundColor(controllerManager.isControllerConnected ? .green : .white.opacity(0.7))
-                Text(controllerManager.isControllerConnected ? controllerManager.controllerName : "Touch Mode")
+                Image(systemName: controllerManager.isControllerConnected ? "gamecontroller.fill" : (useKeyboardHints ? "keyboard.fill" : "hand.tap.fill"))
+                    .foregroundColor(controllerManager.isControllerConnected ? .green : (useKeyboardHints ? .cyan : .white.opacity(0.7)))
+                Text(controllerManager.isControllerConnected ? controllerManager.controllerName : (useKeyboardHints ? "Keyboard (A S J K L)" : "Touch Mode"))
                     .font(.caption.bold())
                     .foregroundColor(.white.opacity(0.85))
                     .lineLimit(1)
@@ -265,6 +279,7 @@ struct GameplayView: View {
                     .frame(width: 42, height: 42)
                     .background(Color.white.opacity(0.12), in: Circle())
             }
+            .buttonStyle(.plain)
         }
     }
 
@@ -308,7 +323,7 @@ struct GameplayView: View {
                 engine.activateOverdrive()
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(engine.isOverdriveActive ? "OVERDRIVE!" : (engine.canActivateOverdrive ? "TAP / Y · GO!" : "OVERDRIVE"))
+                    Text(engine.isOverdriveActive ? "OVERDRIVE!" : (engine.canActivateOverdrive ? (useKeyboardHints ? "SPACE · GO!" : "TAP / Y · GO!") : "OVERDRIVE"))
                         .font(.system(size: 10, weight: .black, design: .rounded))
                         .foregroundColor(engine.isOverdriveActive || engine.canActivateOverdrive ? .cyan : .white.opacity(0.65))
 
@@ -402,7 +417,7 @@ struct GameplayView: View {
                         let col = LanePalette.color(for: logicalLane)
 
                         VStack(spacing: 4) {
-                            Text(engine.settings.controllerPreset.label(for: logicalLane))
+                            Text(controllerManager.displayLabel(for: logicalLane, preset: engine.settings.controllerPreset))
                                 .font(.system(size: 16, weight: .black, design: .rounded))
                                 .foregroundColor(isPressed ? .black : .white)
                             Text(LanePalette.name(for: logicalLane).uppercased())
@@ -480,6 +495,7 @@ struct GameplayView: View {
                                 in: Capsule()
                             )
                             .foregroundColor(.white)
+                            .buttonStyle(.plain)
                         }
                     }
 
@@ -491,7 +507,7 @@ struct GameplayView: View {
                             engine.applyUpdatedSettings(store.settings)
                         }
                     )) {
-                        Text("Strum Mode (D-Pad / Right Stick)")
+                        Text("Strum Mode (D-Pad / Right Stick / ↑↓)")
                             .font(.subheadline.bold())
                             .foregroundColor(.white)
                     }
@@ -505,7 +521,7 @@ struct GameplayView: View {
                             engine.applyUpdatedSettings(store.settings)
                         }
                     )) {
-                        Text("Show Touch Lane Pads")
+                        Text("Show On-Screen Lane Pads")
                             .font(.subheadline.bold())
                             .foregroundColor(.white)
                     }
@@ -525,6 +541,7 @@ struct GameplayView: View {
                             .background(LinearGradient(colors: [.purple, .cyan], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 14))
                             .foregroundColor(.white)
                     }
+                    .buttonStyle(.plain)
 
                     HStack(spacing: 10) {
                         Button {
@@ -538,6 +555,7 @@ struct GameplayView: View {
                                 .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
                                 .foregroundColor(.white)
                         }
+                        .buttonStyle(.plain)
 
                         Button {
                             engine.stop()
@@ -550,6 +568,7 @@ struct GameplayView: View {
                                 .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
                                 .foregroundColor(.white)
                         }
+                        .buttonStyle(.plain)
                     }
 
                     Button(role: .destructive) {
@@ -563,6 +582,7 @@ struct GameplayView: View {
                             .background(Color.red.opacity(0.22), in: RoundedRectangle(cornerRadius: 14))
                             .foregroundColor(.red)
                     }
+                    .buttonStyle(.plain)
                 }
             }
             .padding(28)
@@ -655,6 +675,7 @@ struct GameplayView: View {
                             .background(LinearGradient(colors: [.purple, .cyan], startPoint: .leading, endPoint: .trailing), in: RoundedRectangle(cornerRadius: 14))
                             .foregroundColor(.white)
                     }
+                    .buttonStyle(.plain)
 
                     Button {
                         onOpenEditor()
@@ -666,6 +687,7 @@ struct GameplayView: View {
                             .background(Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
                             .foregroundColor(.white)
                     }
+                    .buttonStyle(.plain)
                 }
 
                 Button {
@@ -676,6 +698,7 @@ struct GameplayView: View {
                         .foregroundColor(.white.opacity(0.8))
                         .padding(.top, 4)
                 }
+                .buttonStyle(.plain)
             }
             .padding(28)
             .frame(maxWidth: 490)
@@ -735,9 +758,11 @@ struct GameplayView: View {
         controllerManager.onOverdrive = nil
         controllerManager.onPause = nil
         controllerManager.clearTouchLanes()
+        controllerManager.clearKeyboardLanes()
     }
 }
 
+#if os(iOS)
 /// CADisplayLink-backed 120Hz ProMotion frame ticker so gameplay updates never depend on SwiftUI body evaluation side effects.
 private struct FrameTickerView: UIViewRepresentable {
     let isActive: Bool
@@ -801,3 +826,110 @@ private struct FrameTickerView: UIViewRepresentable {
         }
     }
 }
+#elseif os(macOS)
+/// High-FPS frame ticker on macOS using hardware CADisplayLink (macOS 14+) with a 120Hz timer fallback.
+private struct FrameTickerView: NSViewRepresentable {
+    let isActive: Bool
+    let onTick: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onTick: onTick)
+    }
+
+    func makeNSView(context: Context) -> TickerHostNSView {
+        let view = TickerHostNSView(frame: .zero)
+        view.onAttachToWindow = { [weak coordinator = context.coordinator, weak view] in
+            guard let coordinator, let view else { return }
+            coordinator.attach(to: view)
+        }
+        context.coordinator.update(active: isActive, view: view, onTick: onTick)
+        return view
+    }
+
+    func updateNSView(_ nsView: TickerHostNSView, context: Context) {
+        context.coordinator.update(active: isActive, view: nsView, onTick: onTick)
+    }
+
+    static func dismantleNSView(_ nsView: TickerHostNSView, coordinator: Coordinator) {
+        coordinator.stop()
+    }
+
+    final class TickerHostNSView: NSView {
+        var onAttachToWindow: (() -> Void)?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window != nil {
+                onAttachToWindow?()
+            }
+        }
+    }
+
+    final class Coordinator: NSObject {
+        private var displayLinkBox: AnyObject?
+        private var fallbackTimer: Timer?
+        private var isActive: Bool = false
+        private weak var hostView: NSView?
+        private var onTick: () -> Void
+
+        init(onTick: @escaping () -> Void) {
+            self.onTick = onTick
+        }
+
+        func attach(to view: NSView) {
+            hostView = view
+            if isActive {
+                startTicker(for: view)
+            }
+        }
+
+        func update(active: Bool, view: NSView, onTick: @escaping () -> Void) {
+            self.onTick = onTick
+            self.hostView = view
+            self.isActive = active
+            if active {
+                startTicker(for: view)
+            } else {
+                stop()
+            }
+        }
+
+        private func startTicker(for view: NSView) {
+            if #available(macOS 14.0, *), view.window != nil {
+                if displayLinkBox == nil {
+                    fallbackTimer?.invalidate()
+                    fallbackTimer = nil
+                    let link = view.displayLink(target: self, selector: #selector(handleTick))
+                    link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+                    link.add(to: .main, forMode: .common)
+                    displayLinkBox = link
+                }
+            } else if displayLinkBox == nil && fallbackTimer == nil {
+                let timer = Timer(timeInterval: 1.0 / 120.0, target: self, selector: #selector(handleTick), userInfo: nil, repeats: true)
+                RunLoop.main.add(timer, forMode: .common)
+                fallbackTimer = timer
+            }
+        }
+
+        func stop() {
+            if #available(macOS 14.0, *), let link = displayLinkBox as? CADisplayLink {
+                link.invalidate()
+            }
+            displayLinkBox = nil
+            fallbackTimer?.invalidate()
+            fallbackTimer = nil
+        }
+
+        @objc private func handleTick() {
+            onTick()
+        }
+
+        deinit {
+            if #available(macOS 14.0, *), let link = displayLinkBox as? CADisplayLink {
+                link.invalidate()
+            }
+            fallbackTimer?.invalidate()
+        }
+    }
+}
+#endif

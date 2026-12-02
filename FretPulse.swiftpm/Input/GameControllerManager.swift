@@ -1,9 +1,12 @@
 import Foundation
 import GameController
 import Combine
+#if os(macOS)
+import AppKit
+#endif
 
-/// Native iOS/iPadOS GameController & Keyboard manager supporting DualSense, Xbox,
-/// Switch Pro, MFi gamepads, and iPad hardware keyboards with zero-bounce analog trigger hysteresis.
+/// Native iOS/iPadOS/macOS GameController & Keyboard manager supporting DualSense, Xbox,
+/// Switch Pro, MFi gamepads, and hardware keyboards with zero-bounce analog trigger hysteresis.
 @MainActor
 final class GameControllerManager: ObservableObject {
     @Published private(set) var isControllerConnected: Bool = false
@@ -37,19 +40,34 @@ final class GameControllerManager: ObservableObject {
     private var rightStickStrumState: Int = 0 // -1 down, 0 neutral, +1 up
     private var dpadUpPressed = false
     private var dpadDownPressed = false
+    private var leftTriggerOverdrivePressed = false
+    private var rightTriggerOverdrivePressed = false
 
     private var observers: [NSObjectProtocol] = []
+    #if os(macOS)
+    private var macKeyMonitor: Any?
+    private var macPressedKeysByRawLane: [Set<UInt16>] = Array(repeating: [], count: LanePalette.laneCount)
+    #endif
 
     init() {
         setupNotifications()
         refreshConnectedControllers()
+        #if os(macOS)
+        installMacKeyboardMonitor()
+        #else
         bindKeyboardIfPresent()
+        #endif
     }
 
     deinit {
         for obs in observers {
             NotificationCenter.default.removeObserver(obs)
         }
+        #if os(macOS)
+        if let monitor = macKeyMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        #endif
     }
 
     private func setupNotifications() {
@@ -73,6 +91,18 @@ final class GameControllerManager: ObservableObject {
             }
         }
 
+        #if os(macOS)
+        let resignObs = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.clearKeyboardLanes()
+            }
+        }
+        observers = [connectObs, disconnectObs, resignObs]
+        #else
         let kbConnectObs = NotificationCenter.default.addObserver(
             forName: .GCKeyboardDidConnect,
             object: nil,
@@ -84,6 +114,7 @@ final class GameControllerManager: ObservableObject {
         }
 
         observers = [connectObs, disconnectObs, kbConnectObs]
+        #endif
     }
 
     func refreshConnectedControllers() {
@@ -117,6 +148,17 @@ final class GameControllerManager: ObservableObject {
         rightStickStrumState = 0
         dpadUpPressed = false
         dpadDownPressed = false
+        leftTriggerOverdrivePressed = false
+        rightTriggerOverdrivePressed = false
+    }
+
+    func displayLabel(for lane: Int, preset: ControllerPreset) -> String {
+        #if os(macOS)
+        if !isControllerConnected {
+            return preset.keyboardLabel(for: lane)
+        }
+        #endif
+        return preset.label(for: lane)
     }
 
     private func mapLogicalLane(_ rawLane: Int) -> Int {
@@ -257,19 +299,29 @@ final class GameControllerManager: ObservableObject {
             bindDigitalLane(gamepad.buttonY, rawLane: 3, label: "Y/△")
             bindDigitalLane(gamepad.buttonB, rawLane: 4, label: "B/○")
 
-            // Triggers activate Overdrive in Festival Split layout
+            // Triggers activate Overdrive in Festival Split layout (with hysteresis)
             gamepad.leftTrigger.valueChangedHandler = { [weak self] _, value, _ in
-                guard value >= 0.65 else { return }
                 Task { @MainActor [weak self] in
-                    self?.lastInputLabel = "Overdrive (L2)"
-                    self?.onOverdrive?()
+                    guard let self = self else { return }
+                    if !self.leftTriggerOverdrivePressed && value >= 0.65 {
+                        self.leftTriggerOverdrivePressed = true
+                        self.lastInputLabel = "Overdrive (L2)"
+                        self.onOverdrive?()
+                    } else if self.leftTriggerOverdrivePressed && value <= 0.25 {
+                        self.leftTriggerOverdrivePressed = false
+                    }
                 }
             }
             gamepad.rightTrigger.valueChangedHandler = { [weak self] _, value, _ in
-                guard value >= 0.65 else { return }
                 Task { @MainActor [weak self] in
-                    self?.lastInputLabel = "Overdrive (R2)"
-                    self?.onOverdrive?()
+                    guard let self = self else { return }
+                    if !self.rightTriggerOverdrivePressed && value >= 0.65 {
+                        self.rightTriggerOverdrivePressed = true
+                        self.lastInputLabel = "Overdrive (R2)"
+                        self.onOverdrive?()
+                    } else if self.rightTriggerOverdrivePressed && value <= 0.25 {
+                        self.rightTriggerOverdrivePressed = false
+                    }
                 }
             }
 
@@ -281,10 +333,15 @@ final class GameControllerManager: ObservableObject {
             bindDigitalLane(gamepad.rightShoulder, rawLane: 4, label: "R1")
 
             gamepad.leftTrigger.valueChangedHandler = { [weak self] _, value, _ in
-                guard value >= 0.65 else { return }
                 Task { @MainActor [weak self] in
-                    self?.lastInputLabel = "Overdrive (L2)"
-                    self?.onOverdrive?()
+                    guard let self = self else { return }
+                    if !self.leftTriggerOverdrivePressed && value >= 0.65 {
+                        self.leftTriggerOverdrivePressed = true
+                        self.lastInputLabel = "Overdrive (L2)"
+                        self.onOverdrive?()
+                    } else if self.leftTriggerOverdrivePressed && value <= 0.25 {
+                        self.leftTriggerOverdrivePressed = false
+                    }
                 }
             }
         }
@@ -362,8 +419,103 @@ final class GameControllerManager: ObservableObject {
         }
     }
 
-    // MARK: - iPad Hardware Keyboard Support
+    func clearKeyboardLanes() {
+        #if os(macOS)
+        macPressedKeysByRawLane = Array(repeating: [], count: LanePalette.laneCount)
+        #endif
+        for lane in 0..<LanePalette.laneCount {
+            if keyboardLaneStates[lane] {
+                keyboardLaneStates[lane] = false
+                updateCombinedLaneState(lane)
+            }
+        }
+    }
 
+    // MARK: - Keyboard Support (AppKit on macOS / GCKeyboard on iPadOS)
+
+    #if os(macOS)
+    private func installMacKeyboardMonitor() {
+        macKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
+            guard let self = self else { return event }
+            // Never intercept Cmd/Ctrl shortcuts (Cmd+Q, Cmd+W, Cmd+H, etc.)
+            let mods = event.modifierFlags.intersection([.command, .control, .option])
+            if !mods.isEmpty {
+                return event
+            }
+            // Allow normal typing if a text view ever has focus
+            if NSApp.keyWindow?.firstResponder is NSTextView {
+                return event
+            }
+            let consumed = self.handleMacKeyEvent(event)
+            return consumed ? nil : event
+        }
+    }
+
+    private func handleMacKeyEvent(_ event: NSEvent) -> Bool {
+        let isDown = (event.type == .keyDown)
+        let keyCode = event.keyCode
+
+        // Map ANSI hardware keyCodes -> (rawLane, label)
+        // Supports A-S-J-K-L, A-S-D-F-G, and 1-2-3-4-5 simultaneously
+        let laneMapping: (Int, String)?
+        switch keyCode {
+        case 0:  laneMapping = (0, "A")
+        case 18: laneMapping = (0, "1")
+        case 1:  laneMapping = (1, "S")
+        case 19: laneMapping = (1, "2")
+        case 38: laneMapping = (2, "J")
+        case 2:  laneMapping = (2, "D")
+        case 20: laneMapping = (2, "3")
+        case 40: laneMapping = (3, "K")
+        case 3:  laneMapping = (3, "F")
+        case 21: laneMapping = (3, "4")
+        case 37: laneMapping = (4, "L")
+        case 5:  laneMapping = (4, "G")
+        case 23: laneMapping = (4, "5")
+        default: laneMapping = nil
+        }
+
+        if let (rawLane, label) = laneMapping {
+            if isDown {
+                if event.isARepeat { return true }
+                macPressedKeysByRawLane[rawLane].insert(keyCode)
+                setKeyboardLane(rawLane, pressed: true, label: label)
+            } else {
+                macPressedKeysByRawLane[rawLane].remove(keyCode)
+                if macPressedKeysByRawLane[rawLane].isEmpty {
+                    setKeyboardLane(rawLane, pressed: false, label: label)
+                }
+            }
+            return true
+        }
+
+        // Only capture action keys (Strum, Overdrive, Pause) when gameplay or editor hooks are active
+        let hasActionHandlers = (onStrum != nil || onOverdrive != nil || onPause != nil)
+        guard hasActionHandlers else { return false }
+
+        switch keyCode {
+        case 126, 125, 36, 76: // UpArrow, DownArrow, Return, KeypadEnter
+            if isDown && !event.isARepeat {
+                fireStrum(label: keyCode == 126 ? "↑" : (keyCode == 125 ? "↓" : "Enter"))
+            }
+            return true
+        case 49: // Spacebar
+            if isDown && !event.isARepeat {
+                lastInputLabel = "Overdrive (Space)"
+                onOverdrive?()
+            }
+            return true
+        case 53: // Escape
+            if isDown && !event.isARepeat {
+                lastInputLabel = "Pause (Esc)"
+                onPause?()
+            }
+            return true
+        default:
+            return false
+        }
+    }
+    #else
     private func bindKeyboardIfPresent() {
         guard let keyboard = GCKeyboard.coalesced?.keyboardInput else { return }
         keyboard.keyChangedHandler = { [weak self] _, _, keyCode, pressed in
@@ -378,7 +530,7 @@ final class GameControllerManager: ObservableObject {
                     self.setKeyboardLane(2, pressed: pressed, label: "J")
                 case .keyK, .keyF, .four:
                     self.setKeyboardLane(3, pressed: pressed, label: "K")
-                case .keyL, .five:
+                case .keyL, .keyG, .five:
                     self.setKeyboardLane(4, pressed: pressed, label: "L")
                 case .upArrow, .downArrow, .returnOrEnter:
                     if pressed {
@@ -400,4 +552,5 @@ final class GameControllerManager: ObservableObject {
             }
         }
     }
+    #endif
 }

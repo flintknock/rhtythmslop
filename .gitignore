@@ -1,6 +1,7 @@
 # macOS / Xcode / SwiftPM
 .DS_Store
 .build/
+FretPulse.app/
 .swiftpm/xcode/xcuserdata/
 *.xcodeproj/xcuserdata/
 *.xcworkspace/xcuserdata/

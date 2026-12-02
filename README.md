@@ -1,6 +1,6 @@
-# FretPulse — iOS / iPadOS Rhythm Game & Auto-Charter
+# FretPulse — macOS & iOS / iPadOS Rhythm Game & Auto-Charter
 
-**FretPulse** is a native Swift / SwiftUI 5-lane Rock Band / Guitar Hero–style rhythm game packaged as an Apple **Swift App Playground (`FretPulse.swiftpm`)**, built for **120Hz ProMotion iPads (M1+)** with **console controller support**, **true 5-finger multi-touch**, **automatic FFT chart generation for your own music**, and a full **in-game Chart Editor**.
+**FretPulse** is a native Swift / SwiftUI 5-lane Rock Band / Guitar Hero–style rhythm game that runs natively on **macOS (Apple Silicon & Intel, keyboard or console controller)** and as an Apple **Swift App Playground (`FretPulse.swiftpm`)** for **120Hz ProMotion iPads (M1+)** with **console controller support**, **true 5-finger multi-touch**, **automatic FFT chart generation for your own music**, and a full **in-game Chart Editor**.
 
 ---
 
@@ -14,7 +14,7 @@
   - **Optional Classic Strum Mode**: Hold fret buttons + strum with `D-Pad Up/Down` or `Right Stick Up/Down`, complete with glowing white **HOPO** (Hammer-On / Pull-Off) notes.
   - **True 5-Finger Multi-Touch**: Custom UIKit multi-touch lane pad overlay so simultaneous 2–5 finger chords work reliably on the iPad touchscreen.
   - **Overdrive / Star Power**: Charge via glowing cyan Star Power phrases and trigger for `2x` multiplier (up to `8x`) with `Y/△`, `View/Share`, `L3/R3`, `Space`, or tapping the Overdrive bar.
-  - **Hardware Keyboard Support**: `A S J K L` (or `1–5`), `Up/Down` to strum, `Space` for Overdrive, `Esc` to pause.
+  - **Keyboard Support (macOS & iPad Hardware Keyboard)**: `A S J K L`, `A S D F G`, or `1–5` for the 5 lanes, `Up/Down/Enter` to strum, `Space` for Overdrive, `Esc` to pause.
 - **Import Your Own Music + Automatic FFT Charting**
   - Import any local audio file from the iOS **Files** app (**MP3, M4A/AAC, WAV, AIFF, FLAC**).
   - Native **Accelerate (`vDSP` FFT)** spectral-flux onset detector, autocorrelation BPM & beat-grid estimator, 5-band frequency-to-lane mapper, sustain detector, power-chord accent detector, and Star Power phrase generator.
@@ -29,6 +29,26 @@
   - **Mid-Song Playtest**: Jump straight into gameplay from the current playhead position.
 - **Audio / Bluetooth Latency Calibrator**
   - Interactive **Tap-to-the-Beat Calibrator** (works with touch or controller) to dial in AirPods/Bluetooth speaker offset in milliseconds, plus Practice Mode speed (`0.5x`, `0.75x`, `1.0x`, `1.25x`), Highway Speed, Lefty Flip, and No-Fail Mode.
+
+---
+
+## How to Run on macOS (Keyboard or Console Controller)
+
+1. Build and bundle the native macOS `.app`:
+   ```bash
+   ./build-mac-app.sh
+   open FretPulse.app
+   ```
+   Or launch directly via SwiftPM:
+   ```bash
+   swift run
+   ```
+2. **Keyboard controls** work immediately:
+   - **5 Lanes**: `A S J K L` (or `A S D F G`, or `1 2 3 4 5`)
+   - **Strum (in Strum Mode)**: `↑`, `↓`, or `Enter`
+   - **Overdrive**: `Space`
+   - **Pause**: `Esc`
+3. **Console controllers**: Connect a **PS5 DualSense**, **Xbox Wireless**, or **Nintendo Switch Pro** controller via Bluetooth or USB — FretPulse detects it automatically and switches the lane labels to your chosen controller preset.
 
 ---
 

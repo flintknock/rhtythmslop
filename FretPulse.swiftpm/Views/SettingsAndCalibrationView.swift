@@ -29,11 +29,19 @@ struct SettingsAndCalibrationView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(controllerManager.isControllerConnected ? controllerManager.controllerName : "No Controller Paired")
                                 .font(.headline)
+                            #if os(macOS)
+                            Text(controllerManager.isControllerConnected
+                                 ? "Press buttons on your controller or keyboard (A S J K L / 1–5) to test lanes below."
+                                 : "Play with keyboard (A S J K L, A S D F G, or 1–5 · Space = Overdrive · ↑/↓/Enter = Strum · Esc = Pause) or connect a DualSense / Xbox / Switch Pro controller via Bluetooth or USB.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            #else
                             Text(controllerManager.isControllerConnected
                                  ? "Press buttons on your controller to test lanes below."
                                  : "Pair a PS5 DualSense, Xbox, or Switch Pro controller in iPad Bluetooth Settings.")
                                 .font(.caption)
                                 .foregroundColor(.secondary)
+                            #endif
                         }
                     }
 
@@ -47,7 +55,7 @@ struct SettingsAndCalibrationView: View {
                                     .fill(pressed ? col : col.opacity(0.22))
                                     .frame(width: 28, height: 28)
                                     .overlay(Circle().stroke(pressed ? .white : col, lineWidth: 2))
-                                Text(store.settings.controllerPreset.label(for: lane))
+                                Text(controllerManager.displayLabel(for: lane, preset: store.settings.controllerPreset))
                                     .font(.caption2.bold())
                             }
                             .frame(maxWidth: .infinity)
@@ -123,7 +131,7 @@ struct SettingsAndCalibrationView: View {
                         .tint(.green)
                         .onChange(of: store.settings.noFailMode) { _ in store.saveSettings() }
 
-                    Toggle("Show On-Screen Multi-Touch Pads", isOn: $store.settings.showTouchControls)
+                    Toggle("Show On-Screen Lane Pads", isOn: $store.settings.showTouchControls)
                         .tint(.cyan)
                         .onChange(of: store.settings.showTouchControls) { _ in store.saveSettings() }
                 }
@@ -206,6 +214,9 @@ struct SettingsAndCalibrationView: View {
                     }
                 }
             }
+            #if os(macOS)
+            .formStyle(.grouped)
+            #endif
             .navigationTitle("Controller & Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -221,6 +232,9 @@ struct SettingsAndCalibrationView: View {
                 controllerManager.onLaneDown = nil
             }
         }
+        #if os(macOS)
+        .frame(minWidth: 560, minHeight: 640)
+        #endif
         .preferredColorScheme(.dark)
     }
 

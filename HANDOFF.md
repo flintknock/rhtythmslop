@@ -52,8 +52,9 @@ Everything lives inside `FretPulse.swiftpm/` (no extra non-Swift files inside `.
 
 ## 4. Verification Status
 
-- **Done on Windows:** All 15 Swift files were written and statically audited (delimiter balance, iOS 16+ API signatures, `AppleProductTypes`, `GCKeyCode`, `vDSP`, `@MainActor` isolation).
-- **Not Yet Run:** This project was authored on Windows without `swiftc` / Xcode, so **first compilation and runtime testing on the M1 iPad (Swift Playgrounds) or macOS Xcode is the immediate next step**.
+- **macOS Native Build Verified:** Added root `Package.swift` + `build-mac-app.sh` (`FretPulse.app`), native AppKit keyboard monitor (`NSEvent`, zero system beeps, supports `A S J K L` / `A S D F G` / `1–5` chords & sustains), macOS `FrameTickerView` (`NSView.displayLink` on macOS 14+ with 120Hz timer fallback), mouse fallback for `MultiTouchLanePadView`, and `Application Support`-first writable storage fallback in `SongLibraryStore`.
+- **iOS 16 Typecheck Verified:** All 14 Swift source files inside `FretPulse.swiftpm/` typecheck cleanly against the iOS 16 Simulator SDK with zero warnings or errors.
+- **Note on iPad `CurrentUser.txt` Documents Error:** The `"You don't have permission to save the file 'CurrentUser.txt' in the folder 'Documents'"` error comes from Swift Playgrounds' own iPadOS container/iCloud state rather than FretPulse's code. `SongLibraryStore` now also avoids assuming `Documents` is writable by probing `Application Support` -> `Documents` (iOS) -> `Caches` -> `tmp`.
 
 ---
 

@@ -12,6 +12,7 @@ struct HighwayCanvasView: View {
     let hitBursts: [HitBurstEvent]
     let isOverdriveActive: Bool
     let combo: Int
+    var useKeyboardHints: Bool = false
 
     private let perspectiveK: Double = 1.65
 
@@ -242,8 +243,10 @@ struct HighwayCanvasView: View {
                     with: .color(pressed ? .white.opacity(0.85) : laneColor.opacity(0.25))
                 )
 
-                // Controller button hint pill just below strikeline
-                let hintLabel = settings.controllerPreset.label(for: logicalLane)
+                // Controller or keyboard button hint pill just below strikeline
+                let hintLabel = useKeyboardHints
+                    ? settings.controllerPreset.keyboardLabel(for: logicalLane)
+                    : settings.controllerPreset.label(for: logicalLane)
                 let labelText = Text(hintLabel)
                     .font(.system(size: max(10, min(14, laneWidthAtStrike * 0.16)), weight: .heavy, design: .rounded))
                     .foregroundColor(pressed ? .white : laneColor.opacity(0.85))

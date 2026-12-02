@@ -1,4 +1,18 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+
+final class MacAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApplication.shared.setActivationPolicy(.regular)
+        NSApplication.shared.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+}
+#endif
 
 enum ActiveScreen: Equatable {
     case menu
@@ -8,6 +22,9 @@ enum ActiveScreen: Equatable {
 
 @main
 struct FretPulseApp: App {
+    #if os(macOS)
+    @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var macAppDelegate
+    #endif
     @StateObject private var store = SongLibraryStore()
     @StateObject private var controllerManager = GameControllerManager()
     @State private var screen: ActiveScreen = .menu
@@ -64,7 +81,13 @@ struct FretPulseApp: App {
                     .id("editor-\(songID.uuidString)-\(difficulty.rawValue)")
                 }
             }
+            #if os(macOS)
+            .frame(minWidth: 920, minHeight: 620)
+            #endif
             .preferredColorScheme(.dark)
         }
+        #if os(macOS)
+        .defaultSize(width: 1200, height: 800)
+        #endif
     }
 }

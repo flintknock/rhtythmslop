@@ -61,6 +61,7 @@ final class AudioPlaybackEngine: ObservableObject {
     }
 
     private func activateAudioSession() {
+        #if os(iOS)
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playback, mode: .default, options: [])
@@ -69,6 +70,7 @@ final class AudioPlaybackEngine: ObservableObject {
         } catch {
             // Continue gracefully if session is already active
         }
+        #endif
     }
 
     private func ensureEngineRunning() {
