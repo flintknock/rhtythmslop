@@ -32,6 +32,7 @@ All app Swift source files live inside `FretPulse.swiftpm/` (no extra non-Swift 
 
 | File | Purpose |
 | --- | --- |
+| `AGENTS.md` | Persistent repository rules (mandatory `HANDOFF.md` + `git push` workflow and macOS/iOS cross-platform invariants). |
 | `Package.swift` | Root SwiftPM manifest (`swift-tools-version: 5.9`) targeting `.macOS(.v13)` that compiles the shared sources in `FretPulse.swiftpm/` (excluding `FretPulse.swiftpm/Package.swift`) into the native `FretPulse` macOS executable. |
 | `build-mac-app.sh` | Builds `FretPulse` (`release` by default) and packages `FretPulse.app` with `Info.plist` (`NSHighResolutionCapable`, `GCSupportedGameControllers`, `com.fretpulse.rhythm`). |
 | `FretPulse.swiftpm/Package.swift` | `swift-tools-version: 5.9` + `AppleProductTypes` `.iOSApplication` manifest targeting `.iOS("16.0")`, `.pad` + `.phone`, `path: "."`. |
