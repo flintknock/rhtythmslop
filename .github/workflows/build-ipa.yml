@@ -1,0 +1,85 @@
+name: Build iOS IPA (Alpha Pre-Release)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numeric CFBundleShortVersionString (e.g. 0.1.0)"
+        required: false
+        default: "0.1.0"
+      tag:
+        description: "Optional custom pre-release tag (defaults to v<version>-alpha.<run_number>)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios-ipa:
+    name: Build Unsigned iOS IPA & Publish Alpha Pre-Release
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify macOS release build
+        run: swift build -c release
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Build unsigned FretPulse.ipa
+        env:
+          MARKETING_VERSION: ${{ inputs.version || '0.1.0' }}
+          CURRENT_PROJECT_VERSION: ${{ github.run_number }}
+        run: bash build-ios-ipa.sh "$GITHUB_WORKSPACE/FretPulse.ipa"
+
+      - name: Inspect IPA contents
+        run: unzip -l FretPulse.ipa
+
+      - name: Upload FretPulse.ipa workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FretPulse-iOS-IPA
+          path: FretPulse.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Alpha Pre-Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_VERSION: ${{ inputs.version || '0.1.0' }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="v${INPUT_VERSION}-alpha.${GITHUB_RUN_NUMBER}"
+          fi
+
+          SHORT_SHA="${GITHUB_SHA::7}"
+          cat <<EOF > /tmp/release_notes.md
+          Unsigned iOS/iPadOS alpha build of **FretPulse** (commit \`${SHORT_SHA}\`, build \`${GITHUB_RUN_NUMBER}\`).
+
+          ### Installing with SideStore / iLoader / AltStore
+          1. Download **\`FretPulse.ipa\`** from the Assets section below.
+          2. Open it in **SideStore** (directly on your iPad/iPhone) or install via **iLoader** / **Sideloadly** — your sideloader will automatically re-sign the unsigned IPA with your Apple ID.
+          3. Pair a PS5 DualSense, Xbox, or Switch Pro controller over Bluetooth (or play with the 5-finger multi-touch pads) and tap **Add Music** to import MP3/M4A/WAV/FLAC tracks.
+
+          > **Alpha Pre-Release:** Built automatically from \`main\` via GitHub Actions (\`arm64\` \`iphoneos\`, iOS 16+).
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" FretPulse.ipa --clobber
+            gh release edit "$TAG" --prerelease --title "FretPulse ${TAG} (Alpha)" --notes-file /tmp/release_notes.md
+          else
+            gh release create "$TAG" FretPulse.ipa \
+              --prerelease \
+              --target "$GITHUB_SHA" \
+              --title "FretPulse ${TAG} (Alpha)" \
+              --notes-file /tmp/release_notes.md
+          fi

@@ -55,7 +55,20 @@ this repo is a vibecoded clone hero wannabe. i do not know swift or anything rea
 
 ---
 
-## How to Run on Your M1 iPad (No Mac Required!)
+## How to Install on iPad / iPhone with SideStore or iLoader (`.ipa`)
+
+Every push to `main` automatically builds an unsigned **`FretPulse.ipa`** (`arm64` `iphoneos`, iOS 16+) via GitHub Actions and publishes it as an **Alpha Pre-Release**:
+
+1. Open the repository's **Releases** page on GitHub (`https://github.com/flintknock/rhtythmslop/releases`) and download **`FretPulse.ipa`** from the latest `v0.1.0-alpha.*` pre-release.
+2. Install it via **SideStore** (directly on your iPad/iPhone) or **iLoader** / **AltStore** / **Sideloadly** — your sideloader automatically re-signs the unsigned `.ipa` with your Apple ID.
+3. *(Optional, on macOS)* You can also build `FretPulse.ipa` locally with Xcode + XcodeGen (`brew install xcodegen`):
+   ```bash
+   ./build-ios-ipa.sh
+   ```
+
+---
+
+## How to Run on Your M1 iPad via Swift Playgrounds (No Mac Required!)
 
 1. Install Apple's free **Swift Playgrounds** app from the iPad App Store.
 2. Copy the **`FretPulse.swiftpm`** folder to your iPad using any method:
