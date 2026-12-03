@@ -130,10 +130,6 @@ struct SettingsAndCalibrationView: View {
                     Toggle("No-Fail Mode", isOn: $store.settings.noFailMode)
                         .tint(.green)
                         .onChange(of: store.settings.noFailMode) { _ in store.saveSettings() }
-
-                    Toggle("Show On-Screen Lane Pads", isOn: $store.settings.showTouchControls)
-                        .tint(.cyan)
-                        .onChange(of: store.settings.showTouchControls) { _ in store.saveSettings() }
                 }
 
                 // MARK: - Audio & Bluetooth Latency Calibration

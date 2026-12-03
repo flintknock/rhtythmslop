@@ -62,7 +62,8 @@ struct GameplayView: View {
                 hitBursts: engine.hitBursts,
                 isOverdriveActive: engine.isOverdriveActive,
                 combo: engine.combo,
-                useKeyboardHints: useKeyboardHints
+                useKeyboardHints: useKeyboardHints,
+                showButtonHints: controllerManager.isControllerConnected || useKeyboardHints
             )
             .ignoresSafeArea()
             .background(
@@ -70,6 +71,21 @@ struct GameplayView: View {
                     engine.updateFrame()
                 }
             )
+
+            // Direct-tap multi-touch overlay aligned directly with the 5 strikeline circles
+            MultiTouchLanePadView(
+                laneCount: LanePalette.laneCount,
+                isEnabled: engine.isPlaying && !engine.isPaused && !engine.isFinished,
+                onLaneTouchDown: { visualLane in
+                    let logicalLane = engine.settings.leftyFlip ? (LanePalette.laneCount - 1 - visualLane) : visualLane
+                    engine.handleLaneDown(logicalLane, fromTouch: true)
+                },
+                onLaneTouchUp: { visualLane in
+                    let logicalLane = engine.settings.leftyFlip ? (LanePalette.laneCount - 1 - visualLane) : visualLane
+                    engine.handleLaneUp(logicalLane)
+                }
+            )
+            .ignoresSafeArea()
 
             // Gameplay HUD
             VStack(spacing: 0) {
@@ -121,13 +137,6 @@ struct GameplayView: View {
                     .allowsHitTesting(false)
                 }
                 .frame(maxHeight: .infinity)
-
-                // Multi-Touch Play Pads (for touchscreen play on iPad!)
-                if engine.settings.showTouchControls {
-                    touchControlsBar
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 12)
-                }
             }
 
             // Pause Menu Overlay
@@ -405,58 +414,6 @@ struct GameplayView: View {
         .background(Color.black.opacity(0.32), in: RoundedRectangle(cornerRadius: 18))
     }
 
-    // MARK: - Multi-Touch iPad Lane Pads
-
-    private var touchControlsBar: some View {
-        HStack(spacing: 10) {
-            ZStack {
-                HStack(spacing: 8) {
-                    ForEach(0..<LanePalette.laneCount, id: \.self) { visualIdx in
-                        let logicalLane = engine.settings.leftyFlip ? (LanePalette.laneCount - 1 - visualIdx) : visualIdx
-                        let isPressed = engine.laneHeld[logicalLane]
-                        let col = LanePalette.color(for: logicalLane)
-
-                        VStack(spacing: 4) {
-                            Text(controllerManager.displayLabel(for: logicalLane, preset: engine.settings.controllerPreset))
-                                .font(.system(size: 16, weight: .black, design: .rounded))
-                                .foregroundColor(isPressed ? .black : .white)
-                            Text(LanePalette.name(for: logicalLane).uppercased())
-                                .font(.system(size: 10, weight: .bold))
-                                .foregroundColor(isPressed ? .black.opacity(0.75) : col)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 76)
-                        .background(
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(isPressed ? col : col.opacity(0.20))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16)
-                                .stroke(isPressed ? Color.white : col.opacity(0.85), lineWidth: isPressed ? 3 : 2)
-                        )
-                        .scaleEffect(isPressed ? 0.96 : 1.0)
-                    }
-                }
-                .allowsHitTesting(false)
-
-                // Zero-latency UIKit 5-finger multi-touch layer on top
-                MultiTouchLanePadView(
-                    laneCount: LanePalette.laneCount,
-                    onLaneTouchDown: { visualLane in
-                        let logicalLane = engine.settings.leftyFlip ? (LanePalette.laneCount - 1 - visualLane) : visualLane
-                        engine.handleLaneDown(logicalLane, fromTouch: true)
-                    },
-                    onLaneTouchUp: { visualLane in
-                        let logicalLane = engine.settings.leftyFlip ? (LanePalette.laneCount - 1 - visualLane) : visualLane
-                        engine.handleLaneUp(logicalLane)
-                    }
-                )
-            }
-            .frame(maxWidth: 760)
-            .frame(height: 76)
-        }
-    }
-
     // MARK: - Pause Overlay
 
     private var pauseOverlay: some View {
@@ -512,20 +469,6 @@ struct GameplayView: View {
                             .foregroundColor(.white)
                     }
                     .tint(.orange)
-
-                    Toggle(isOn: Binding(
-                        get: { store.settings.showTouchControls },
-                        set: { val in
-                            store.settings.showTouchControls = val
-                            store.saveSettings()
-                            engine.applyUpdatedSettings(store.settings)
-                        }
-                    )) {
-                        Text("Show On-Screen Lane Pads")
-                            .font(.subheadline.bold())
-                            .foregroundColor(.white)
-                    }
-                    .tint(.cyan)
                 }
                 .padding(16)
                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))

@@ -1,5 +1,60 @@
 import SwiftUI
 
+/// Shared perspective geometry for the 5-lane highway so both the Canvas renderer
+/// and the direct-tap circle multi-touch overlay align pixel-for-pixel.
+struct HighwayLayout {
+    let size: CGSize
+    let perspectiveK: Double = 1.65
+
+    var horizonY: CGFloat { size.height * 0.08 }
+    var strikelineY: CGFloat { size.height * 0.84 }
+    var bottomY: CGFloat { size.height * 0.99 }
+
+    var highwayBottomWidth: CGFloat { min(size.width * 0.92, size.height * 0.94) }
+    var highwayTopWidth: CGFloat { highwayBottomWidth * 0.25 }
+    var centerX: CGFloat { size.width * 0.5 }
+
+    var strikeHalfWidth: CGFloat { halfWidthForProgress(1.0) }
+    var laneWidthAtStrike: CGFloat { (strikeHalfWidth * 2.0) / CGFloat(LanePalette.laneCount) }
+
+    func perspT(_ p: Double) -> Double {
+        let clamped = max(-0.08, min(1.22, p))
+        return clamped / (1.0 + perspectiveK * (1.0 - clamped))
+    }
+
+    func yForProgress(_ p: Double) -> CGFloat {
+        let t = perspT(p)
+        return horizonY + (strikelineY - horizonY) * CGFloat(t)
+    }
+
+    func halfWidthForProgress(_ p: Double) -> CGFloat {
+        let t = perspT(p)
+        let width = highwayTopWidth + (highwayBottomWidth - highwayTopWidth) * CGFloat(t)
+        return width * 0.5
+    }
+
+    /// Maps a screen-space tap/click near the strikeline circles to a visual lane index (0..<laneCount),
+    /// or `nil` if the touch is outside the playable circle target zone.
+    func visualLane(for point: CGPoint, laneCount: Int = LanePalette.laneCount) -> Int? {
+        guard size.width > 40, size.height > 40, laneCount > 0 else { return nil }
+
+        // Generous vertical tap band centered around the strikeline circles down to the bottom edge
+        let minTouchY = strikelineY - max(125, size.height * 0.26)
+        guard point.y >= minTouchY && point.y <= size.height else { return nil }
+
+        let strikeLeft = centerX - strikeHalfWidth
+        let strikeRight = centerX + strikeHalfWidth
+        let edgeMargin = laneWidthAtStrike * 0.55
+
+        guard point.x >= (strikeLeft - edgeMargin) && point.x <= (strikeRight + edgeMargin) else {
+            return nil
+        }
+
+        let normalized = min(max((point.x - strikeLeft) / max(1, strikeRight - strikeLeft), 0.0), 0.9999)
+        return min(laneCount - 1, max(0, Int(normalized * CGFloat(laneCount))))
+    }
+}
+
 /// High-FPS 3D perspective Rock Band / Guitar Hero note highway rendered via SwiftUI Canvas.
 struct HighwayCanvasView: View {
     let songTime: Double
@@ -13,8 +68,7 @@ struct HighwayCanvasView: View {
     let isOverdriveActive: Bool
     let combo: Int
     var useKeyboardHints: Bool = false
-
-    private let perspectiveK: Double = 1.65
+    var showButtonHints: Bool = true
 
     var body: some View {
         Canvas { context, size in
@@ -22,29 +76,20 @@ struct HighwayCanvasView: View {
             let h = size.height
             guard w > 40, h > 40 else { return }
 
-            let horizonY = h * 0.08
-            let strikelineY = h * 0.84
-            let bottomY = h * 0.99
-
-            let highwayBottomWidth = min(w * 0.90, h * 0.92)
-            let highwayTopWidth = highwayBottomWidth * 0.25
-            let centerX = w * 0.5
-
-            // Helper: maps normalized linear progress p (0 = horizon, 1 = strikeline) to perspective depth t
-            func perspT(_ p: Double) -> Double {
-                let clamped = max(-0.08, min(1.22, p))
-                return clamped / (1.0 + perspectiveK * (1.0 - clamped))
-            }
+            let layout = HighwayLayout(size: size)
+            let horizonY = layout.horizonY
+            let strikelineY = layout.strikelineY
+            let bottomY = layout.bottomY
+            let highwayBottomWidth = layout.highwayBottomWidth
+            let highwayTopWidth = layout.highwayTopWidth
+            let centerX = layout.centerX
 
             func yForProgress(_ p: Double) -> CGFloat {
-                let t = perspT(p)
-                return horizonY + (strikelineY - horizonY) * CGFloat(t)
+                layout.yForProgress(p)
             }
 
             func halfWidthForProgress(_ p: Double) -> CGFloat {
-                let t = perspT(p)
-                let width = highwayTopWidth + (highwayBottomWidth - highwayTopWidth) * CGFloat(t)
-                return width * 0.5
+                layout.halfWidthForProgress(p)
             }
 
             func visualLane(_ logicalLane: Int) -> Int {
@@ -198,8 +243,8 @@ struct HighwayCanvasView: View {
             context.stroke(leftRail, with: .color(railColor), lineWidth: 3.5)
             context.stroke(rightRail, with: .color(railColor), lineWidth: 3.5)
 
-            // 6. Strikeline Bar & 5 Fret Target Receptors
-            let strikeHW = halfWidthForProgress(1.0)
+            // 6. Strikeline Bar & 5 Directly Tappable Fret Target Circles
+            let strikeHW = layout.strikeHalfWidth
             var strikeBar = Path()
             strikeBar.move(to: CGPoint(x: centerX - strikeHW, y: strikelineY))
             strikeBar.addLine(to: CGPoint(x: centerX + strikeHW, y: strikelineY))
@@ -209,48 +254,50 @@ struct HighwayCanvasView: View {
                 lineWidth: 2.5
             )
 
-            let laneWidthAtStrike = (strikeHW * 2.0) / CGFloat(LanePalette.laneCount)
+            let laneWidthAtStrike = layout.laneWidthAtStrike
             for logicalLane in 0..<LanePalette.laneCount {
                 let x = xForLane(logicalLane, progress: 1.0)
                 let pressed = laneHeld[logicalLane]
                 let laneColor = LanePalette.color(for: logicalLane)
-                let rx = laneWidthAtStrike * 0.37
-                let ry = rx * 0.44
-                let yOffset: CGFloat = pressed ? 3.5 : 0.0
+                let rx = laneWidthAtStrike * 0.41
+                let ry = rx * 0.56
+                let yOffset: CGFloat = pressed ? 4.0 : 0.0
 
                 let outerRect = CGRect(x: x - rx, y: strikelineY - ry + yOffset, width: rx * 2, height: ry * 2)
-                if pressed {
-                    context.fill(
-                        Path(ellipseIn: outerRect.insetBy(dx: -5, dy: -4)),
-                        with: .color(laneColor.opacity(0.38))
-                    )
-                }
+
+                // Subtle outer tap halo so each circle feels tactile and easy to hit directly
+                context.fill(
+                    Path(ellipseIn: outerRect.insetBy(dx: -6, dy: -5)),
+                    with: .color(laneColor.opacity(pressed ? 0.42 : 0.12))
+                )
 
                 context.fill(
                     Path(ellipseIn: outerRect),
-                    with: .color(pressed ? laneColor.opacity(0.85) : Color(red: 0.10, green: 0.10, blue: 0.15))
+                    with: .color(pressed ? laneColor.opacity(0.88) : Color(red: 0.10, green: 0.10, blue: 0.16))
                 )
                 context.stroke(
                     Path(ellipseIn: outerRect),
                     with: .color(pressed ? .white : laneColor.opacity(0.95)),
-                    lineWidth: pressed ? 3.2 : 2.6
+                    lineWidth: pressed ? 3.8 : 3.0
                 )
 
                 // Inner specular ring
                 let innerRect = outerRect.insetBy(dx: rx * 0.34, dy: ry * 0.34)
                 context.fill(
                     Path(ellipseIn: innerRect),
-                    with: .color(pressed ? .white.opacity(0.85) : laneColor.opacity(0.25))
+                    with: .color(pressed ? .white.opacity(0.88) : laneColor.opacity(0.28))
                 )
 
-                // Controller or keyboard button hint pill just below strikeline
-                let hintLabel = useKeyboardHints
-                    ? settings.controllerPreset.keyboardLabel(for: logicalLane)
-                    : settings.controllerPreset.label(for: logicalLane)
-                let labelText = Text(hintLabel)
-                    .font(.system(size: max(10, min(14, laneWidthAtStrike * 0.16)), weight: .heavy, design: .rounded))
-                    .foregroundColor(pressed ? .white : laneColor.opacity(0.85))
-                context.draw(labelText, at: CGPoint(x: x, y: strikelineY + ry + 15), anchor: .center)
+                // Controller or keyboard button hint pill below strikeline (hidden in pure touch mode)
+                if showButtonHints {
+                    let hintLabel = useKeyboardHints
+                        ? settings.controllerPreset.keyboardLabel(for: logicalLane)
+                        : settings.controllerPreset.label(for: logicalLane)
+                    let labelText = Text(hintLabel)
+                        .font(.system(size: max(10, min(14, laneWidthAtStrike * 0.16)), weight: .heavy, design: .rounded))
+                        .foregroundColor(pressed ? .white : laneColor.opacity(0.85))
+                    context.draw(labelText, at: CGPoint(x: x, y: strikelineY + ry + 16), anchor: .center)
+                }
             }
 
             // 7. Sustain Tails (drawn BEFORE note heads so heads sit cleanly on top)
@@ -316,8 +363,8 @@ struct HighwayCanvasView: View {
                 let y = yForProgress(p)
                 let x = xForLane(note.lane, progress: p)
                 let laneW = (halfWidthForProgress(p) * 2.0) / CGFloat(LanePalette.laneCount)
-                let rx = laneW * 0.36
-                let ry = rx * 0.45
+                let rx = laneW * 0.38
+                let ry = rx * 0.50
 
                 let fadeAlpha = min(1.0, p * 4.5) * (state == .missed ? 0.35 : 1.0)
                 let noteColor = (note.isStarPower || isOverdriveActive)
@@ -365,7 +412,7 @@ struct HighwayCanvasView: View {
                 guard age >= 0 && age <= 0.40 else { continue }
                 let norm = age / 0.40
                 let x = xForLane(burst.lane, progress: 1.0)
-                let ringRadius = laneWidthAtStrike * (0.28 + CGFloat(norm) * 0.52)
+                let ringRadius = laneWidthAtStrike * (0.30 + CGFloat(norm) * 0.54)
                 let ringAlpha = (1.0 - norm) * 0.9
 
                 let burstColor: Color
@@ -379,9 +426,9 @@ struct HighwayCanvasView: View {
 
                 let ringRect = CGRect(
                     x: x - ringRadius,
-                    y: strikelineY - ringRadius * 0.48,
+                    y: strikelineY - ringRadius * 0.54,
                     width: ringRadius * 2,
-                    height: ringRadius * 0.96
+                    height: ringRadius * 1.08
                 )
                 context.stroke(
                     Path(ellipseIn: ringRect),
@@ -392,7 +439,7 @@ struct HighwayCanvasView: View {
                 // Vertical light pillar flash on hit
                 if burst.judgement != .miss && norm < 0.55 {
                     let pillarH = (strikelineY - horizonY) * 0.38 * CGFloat(1.0 - norm / 0.55)
-                    let pillarW = laneWidthAtStrike * 0.42
+                    let pillarW = laneWidthAtStrike * 0.44
                     let pillarRect = CGRect(x: x - pillarW * 0.5, y: strikelineY - pillarH, width: pillarW, height: pillarH)
                     context.fill(
                         Path(pillarRect),
