@@ -21,7 +21,7 @@ permissions:
 jobs:
   build-ios-ipa:
     name: Build Unsigned iOS IPA & Publish Alpha Pre-Release
-    runs-on: macos-15
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
