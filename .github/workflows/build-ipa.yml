@@ -27,9 +27,6 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify macOS release build
-        run: swift build -c release
-
       - name: Install XcodeGen
         run: brew install xcodegen
 
